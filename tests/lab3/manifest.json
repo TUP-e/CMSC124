@@ -1,0 +1,6 @@
+{
+  "ext": ".colt",
+  "mode": "inline",
+  "flag": "--eval",
+  "comment_prefix": "//"
+}
