@@ -47,6 +47,12 @@ public sealed class Interpreter
         Token op = binary.Operator;
         object? left = Evaluate(binary.Left);
 
+        if (op.Type == TokenType.OR)
+            return IsTruthy(left) ? left : Evaluate(binary.Right);
+
+        if (op.Type == TokenType.AND)
+            return IsTruthy(left) ? Evaluate(binary.Right) : left;
+
         object? right = Evaluate(binary.Right);
 
         switch (op.Type)
