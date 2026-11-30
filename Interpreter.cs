@@ -24,6 +24,7 @@ public sealed class Interpreter
         LiteralExpr literal => literal.Value,
         GroupingExpr grouping => Evaluate(grouping.Expression),
         UnaryExpr unary => EvaluateUnary(unary),
+        BinaryExpr binary => EvaluateBinary(binary),
         _ => throw new ArgumentOutOfRangeException(nameof(expression))
     };
 
@@ -40,6 +41,62 @@ public sealed class Interpreter
         throw new RuntimeError(unary.Operator, "Operand must be a number.");
     }
     private static bool IsTruthy(object? value) => value is not (null or false);
+
+    private object? EvaluateBinary(BinaryExpr binary)
+    {
+        Token op = binary.Operator;
+        object? left = Evaluate(binary.Left);
+
+        object? right = Evaluate(binary.Right);
+
+        switch (op.Type)
+        {
+            case TokenType.PLUS:
+                if (left is double a && right is double b)
+                    return a + b;
+                if (left is string s && right is string t)
+                    return s + t;
+                throw new RuntimeError(op, "Operands must be two numbers or two strings.");
+
+            case TokenType.MINUS:
+            {
+                var (x, y) = Numbers(op, left, right);
+                return x - y;
+            }
+
+            case TokenType.STAR:
+            {
+                var (x, y) = Numbers(op, left, right);
+                return x * y;
+            }
+
+            case TokenType.SLASH:
+            {
+                var (x, y) = Numbers(op, left, right);
+                if (y == 0)
+                    throw new RuntimeError(op, "Division by zero.");
+                return x / y;
+            }
+
+            case TokenType.PERCENT:
+            {
+                var (x, y) = Numbers(op, left, right);
+                if (y == 0)
+                    throw new RuntimeError(op, "Modulo by zero.");
+                return x % y;
+            }
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(binary));
+        }
+    }
+    private static (double Left, double Right) Numbers(Token op, object? left, object? right)
+    {
+        if (left is double l && right is double r)
+            return (l, r);
+
+        throw new RuntimeError(op, "Operands must be numbers.");
+    }
 
     public static string Stringify(object? value) => value switch
     {
