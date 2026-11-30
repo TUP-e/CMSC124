@@ -86,6 +86,36 @@ public sealed class Interpreter
                 return x % y;
             }
 
+            case TokenType.GREATER:
+            {
+                var (x, y) = Numbers(op, left, right);
+                return x > y;
+            }
+
+            case TokenType.GREATER_EQUAL:
+            {
+                var (x, y) = Numbers(op, left, right);
+                return x >= y;
+            }
+
+            case TokenType.LESS:
+            {
+                var (x, y) = Numbers(op, left, right);
+                return x < y;
+            }
+
+            case TokenType.LESS_EQUAL:
+            {
+                var (x, y) = Numbers(op, left, right);
+                return x <= y;
+            }
+
+            case TokenType.EQUAL_EQUAL:
+                return IsEqual(left, right);
+
+            case TokenType.NOT_EQUAL:
+                return !IsEqual(left, right);
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(binary));
         }
@@ -98,6 +128,16 @@ public sealed class Interpreter
         throw new RuntimeError(op, "Operands must be numbers.");
     }
 
+    private static bool IsEqual(object? a, object? b)
+    {
+        if (a == null || b == null)
+            return a == null && b == null;
+
+        if (a.GetType() != b.GetType())
+            return false;
+
+        return a.Equals(b);
+    }
     public static string Stringify(object? value) => value switch
     {
         null => "nil",
