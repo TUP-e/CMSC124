@@ -149,7 +149,6 @@ static void RunRepl()
         var parser = new Parser(tokens, line);
         var expressions = parser.Parse();
         if (!parser.HadError)
-            foreach (Expr expression in expressions)
-                Console.WriteLine(AstPrinter.Print(expression));
+            new Interpreter().Interpret(expressions);
     }
 }

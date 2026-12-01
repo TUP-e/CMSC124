@@ -27,7 +27,7 @@ The inspiration and target users for this language are aspiring game developers 
 | `./run --tokenize <file>` | Prints the token stream, one `Token(...)` line per token. |
 | `./run --parse <file>` | Parses each expression and prints its AST. Added in Lab 2. |
 | `./run --eval <file>` | Evaluates each expression and prints its value. Added in Lab 3. |
-| `./run` | Starts the REPL, which prints the parsed expression for each line. |
+| `./run` | Starts the REPL, which evaluates each line and prints its value. |
 
 
 Exit codes:
@@ -290,50 +290,49 @@ for later labs.
 
 ### Values and types
 
-[What runtime values exist, and how they are represented in the host
-language.]
+Runtime values use C# `object?`: `double` for numbers, `string` for strings,
+`bool` for booleans, and `null` for `nil`.
 
 ### Value printing
 
-- Numbers: [e.g. 5 rather than 5.0]
-- Nil: [spelling]
-- Strings: [with or without quotes]
+- Numbers: invariant-culture formatting with trailing fractional zeros removed
+  (`5`, not `5.0`); negative zero prints as `0`.
+- Nil: `nil`.
+- Strings: printed without quotes.
+- Booleans: `true` or `false`.
 
 ### Truthiness
 
-[The complete rule. Which values are false in a condition; everything else is
-true.]
+Only `false` and `nil` are falsey. Every other value, including `0` and the
+empty string, is truthy.
 
 ### Operator semantics
 
-- Arithmetic: [accepted operand types]
-- `+` on strings: [concatenation, error, or coercion]
-- Mixed types: [what happens]
-- Comparison: [accepted operand types]
-- Equality across types: [false, or an error]
-- Division by zero: [value produced, or runtime error]
+- Arithmetic: `-`, `*`, `/`, and `%` require two numbers; unary `-` requires a
+  number. `+` adds two numbers or concatenates two strings.
+- Mixed types: runtime error for arithmetic and comparison; `+` does not coerce.
+- Comparison: numbers only; results are booleans.
+- Equality across types: false when the runtime types differ; equality works
+  for numbers, strings, booleans, and nil.
+- Division and modulo by zero: runtime errors (exit 70).
+- Evaluation order: binary operands evaluate left to right; `and` and `or`
+  short-circuit and return the deciding operand.
 
 ### Scope and bindings
 
-- Redeclaration in the same scope: [allowed or an error]
-- Uninitialized variable holds: [value]
-- Shadowing: [behavior]
-- Undefined name: [static error with exit 65, or runtime error with exit 70]
+Bindings and scopes are not implemented yet (planned for Lab 4).
 
 ### Control flow and functions
 
-- Logical operators return: [booleans, or the operand]
-- Dangling else binds to: [which if]
-- Closure capture of a loop variable: [per iteration, or shared]
-- Function with no return statement produces: [value]
-- Arity mismatch: [message and exit code]
+Statements, control flow, and functions are not implemented yet (planned for
+Labs 4–5).
 
 ## Native functions
 
 
 | Name | Arguments | Returns | Notes |
 |---|---|---|---|
-| [name] | [count and types] | [type] | [caveats] |
+| None | — | — | Native functions are not implemented yet. |
 
 
 ## Errors and diagnostics
@@ -354,7 +353,7 @@ Scanning reached the end of the file (line 1): 2 valid token(s), 1 error(s).
 
 The `[line N, col C]` diagnostic, the source line, the caret, and the trace go to stderr. The token dump and the final summary go to stdout. A file is rejected only after the whole input has been scanned, so every valid token still appears.
 
-Runtime errors keep the same `[line N, col C]` message prefix and exit 70; the evaluator arrives in Lab 3.
+Runtime errors use the `[line N, col C]` message prefix and exit 70.
 
 
 | Failure | Exit code |
@@ -429,8 +428,8 @@ Token(type=EOF, lexeme="", literal=null, line=3)
 
 ## Known limitations
 
-- The Lab 2 parser handles literals, grouping, unary operators, logical `and`/`or`, and the arithmetic/comparison/equality operators in the grammar above. Assignment, member access, calls, `this`, and `new` are not parsed yet. Evaluation, statements, functions, and classes are scheduled for Labs 3–5.
-- `--eval` and plain program execution are not available until Labs 3–4.
+- The Lab 2 parser and Lab 3 evaluator handle literals, grouping, unary operators, logical `and`/`or`, and the arithmetic/comparison/equality operators in the grammar above. Assignment, member access, calls, `this`, and `new` are not parsed yet. Statements, functions, and classes are scheduled for Labs 4–5.
+- `--eval` is available; plain program execution is planned for Lab 4.
 - `for` and `in` are reserved, but their loop syntax is not implemented in Lab 1.
 - No block comments, no multiline strings, no exponent notation, and no comma digit separators.
 - Identifiers are ASCII-only; Unicode identifiers are not supported.
@@ -444,3 +443,4 @@ Token(type=EOF, lexeme="", literal=null, line=3)
 |---|---|
 | Lab 1 | Added `var`, `def`, `and`, `or`, and `in` to the reserved words; retained `for` as a keyword by the group's current decision. Froze the token output format and the lexical rules for numbers, strings, comments, and line-based termination. Documented the partial token dump on lexical errors. |
 | Lab 2 | Added an expression grammar and recursive descent parser for literals, grouping, unary operators, logical `and`/`or`, arithmetic (including `%`), and comparisons. `--parse` prints prefix parenthesized ASTs, formats numbers with a fractional digit, and rejects syntax errors with exit 65. Assignment and postfix member/call syntax remain reserved for later labs. |
+| Lab 3 | Added expression evaluation for literals, arithmetic, comparisons, equality, truthiness, and short-circuiting logical operators. `--eval` and the REPL print values; runtime errors report their location and exit 70 in file mode. |
