@@ -15,8 +15,12 @@ The inspiration and target users for this language are aspiring game developers 
 
 - Host language: C# v.14
 - Version metadata: `global.json` (pins .NET SDK 10.0.100)
-- Build: `./build.sh`
+- Build: `./build.sh` (after making the scripts executable; see below)
 - A fresh clone needs the .NET SDK selected by `global.json`; `./build.sh` restores and publishes the interpreter to `build/`.
+
+The current Git index does not mark `build.sh` or `run` executable. On Linux,
+macOS, or Git Bash, run `chmod +x build.sh run` once after cloning, then use the
+commands below.
 
 ## Running it
 
@@ -28,6 +32,7 @@ The inspiration and target users for this language are aspiring game developers 
 | `./run --parse <file>` | Parses each expression and prints its AST. Added in Lab 2. |
 | `./run --eval <file>` | Evaluates each expression and prints its value. Added in Lab 3. |
 | `./run` | Starts the REPL, which evaluates each line and prints its value. |
+| Unrecognized first argument (for example, `--bogus`) | Falls through to the Lab 0 placeholder: prints `CMSC124 DUO Tope & Josef` and exits 0. |
 
 
 Exit codes:
@@ -103,7 +108,7 @@ The scanner emits 46 token types, including `EOF`, which is emitted once at the 
 | `RIGHT_BRACE` | `}` | Closes a block or class body. |
 | `DOT` | `.` | Member-access punctuation. |
 | `COMMA` | `,` | Separates arguments and parameters. |
-| `PLUS` | `+` | Addition or unary plus syntax. |
+| `PLUS` | `+` | Binary addition. Unary plus is not supported. |
 | `MINUS` | `-` | Subtraction or unary negation. |
 | `STAR` | `*` | Multiplication. |
 | `SLASH` | `/` | Division; `//` begins a line comment. |
@@ -360,8 +365,8 @@ Runtime errors use the `[line N, col C]` message prefix and exit 70.
 |---|---|
 | Lexical error: unexpected character, invalid number, invalid escape, unterminated string | 65 |
 | Syntax error: parser could not build a tree | 65 |
-| Runtime error: bad operand type, division by zero, undefined name, arity mismatch | 70 |
-| Usage error: unknown flag or missing file argument | 65 |
+| Runtime error: bad operand type, division or modulo by zero | 70 |
+| Usage error: wrong argument count for a recognized flag | 65 |
 | Accepted: clean scan or successful execution | 0 |
 
 
@@ -370,11 +375,12 @@ Runtime errors use the `[line N, col C]` message prefix and exit 70.
 
 | Folder | Activity | Mode | Flag |
 |---|---|---|---|
+| tests/lab0 | Smoke test | sidecar | none |
 | tests/lab1 | Scanner | sidecar | `--tokenize` |
 | tests/lab2 | Parser | sidecar | `--parse` |
 | tests/lab3 | Evaluator | inline | `--eval` |
-| tests/lab4 | Context | inline | none |
-| tests/lab5 | Functions | inline | none |
+| tests/lab4 (planned) | Context | inline | none |
+| tests/lab5 (planned) | Functions | inline | none |
 
 
 Each source file under `tests/lab1` is paired with a `.expected` file holding the exact stdout of `./run --tokenize`. A rejected file also has a `.exit` file containing `65`. Expectations are read and signed off, never regenerated blindly. The folder covers keywords, identifiers, numbers (leading dot, trailing dot, underscores, commas), strings and escapes, comments, whitespace and line tracking, multi-character operators with their single-character neighbors, and error recovery.
@@ -386,6 +392,8 @@ curl -sSL https://raw.githubusercontent.com/WhiteLicorice/cmsc-124-harness/v1.1/
 ./build.sh
 python3 run_tests.py tests/lab0
 python3 run_tests.py tests/lab1
+python3 run_tests.py tests/lab2
+python3 run_tests.py tests/lab3
 ```
 
 ## Sample code
@@ -419,7 +427,7 @@ Token(type=EOF, lexeme="", literal=null, line=3)
 - **No semicolons.** Newlines already exist in every source file, the scanner already tracks them, and a beginner is more likely to forget a terminator than to miscount a line. The parser uses token line numbers instead of a `NEWLINE` token, which keeps the scanner and the token output simple. In Lab 2, expressions continue onto the next line only when the previous line ends with an implemented operator, including `and` and `or`, or with `(` or `,`; continuation after `=` and `.` arrives with assignment and member access in later labs. That rule makes continuation visible at the end of the line instead of hiding it at the start of the next one.
 - **Syntax error synchronization.** Line splitting follows the previous token instead of the open-parenthesis depth: a line break after a complete operand ends that expression even if an opening `(` is unmatched. The parser reports the missing `)` and resumes at the next expression line; only a trailing operator, `(`, or `,` continues the expression. This keeps one malformed group from consuming the rest of the file.
 - **Word logical operators.** `and` and `or` read like English and match the target audience; the Lab 2 parser implements them with `and` binding tighter than `or`. `!` and `!=` stay because they are already familiar and removing them would make unary negation and inequality inconsistent.
-- **OOP keywords reserved early.** Classes, inheritance, and access control are the language's premise, so the scanner reserves all seven words from the beginning. Reserving them now means one stable token vocabulary across the labs and no later renaming of user identifiers. `var` and `def` join them so bindings and functions are always explicit: assignment updates an existing name, and a typo is a runtime error instead of a silent new binding.
+- **OOP keywords reserved early.** Classes, inheritance, and access control are the language's premise, so the scanner reserves all seven words from the beginning. Reserving them now means one stable token vocabulary across the labs and no later renaming of user identifiers. `var` and `def` are reserved for explicit declarations; the planned binding semantics make assignment update an existing name so a typo becomes a runtime error instead of a silent new binding.
 - **Keep `for` reserved for now.** The draft lab plan recommended dropping it, but the current group decision is to retain the keyword while its eventual loop syntax remains undecided. This keeps the scanner vocabulary stable until that syntax is settled.
 - **Numeric ergonomics.** `.5` is accepted because it is readable; `5.` is split into a number and a dot so member access such as `5.toString` stays unambiguous. Underscores group digits the way Python does, while commas are rejected as separators because they already separate arguments.
 - **Small string escape set.** `\n`, `\t`, `\"`, and `\\` cover the common cases. An invalid escape is reported rather than silently dropped, because a string that quietly loses a character is harder to debug than a rejected file.
