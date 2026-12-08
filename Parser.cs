@@ -16,6 +16,7 @@ public sealed class Parser
     private int current;
     // Index of the first token of the statement being parsed
     private int statementStart;
+    private int blockDepth;
 
     public bool HadError { get; private set; }
 
@@ -145,15 +146,34 @@ public sealed class Parser
             return new PrintStmt(value);
         }
 
+        if (Match(TokenType.LEFT_BRACE))
+            return new BlockStmt(Block());
+
         Expr expression = Expression();
         EndStatement();
         return new ExpressionStmt(expression);
     }
 
+    // block → "{" declaration* "}"   (line breaks inside braces are free)
+    private List<Stmt> Block()
+    {
+        var statements = new List<Stmt>();
+        blockDepth++;
+        while (!Check(TokenType.RIGHT_BRACE) && !AtEnd())
+        {
+            Stmt? statement = Declaration();
+            if (statement != null)
+                statements.Add(statement);
+        }
+        blockDepth--;
+        Consume(TokenType.RIGHT_BRACE, "Expect '}' after block.");
+        return statements;
+    }
+
     // A simple statement ends at EOF or at a line break
     private void EndStatement()
     {
-        if (AtEnd() || Peek().Line > Previous().Line)
+        if (AtEnd() || Check(TokenType.RIGHT_BRACE) || Peek().Line > Previous().Line)
             return;
         throw Error(Peek(), "Expect end of statement.");
     }
@@ -172,12 +192,15 @@ public sealed class Parser
     {
         bool freshStatement = current > 0 && Peek().Line > Previous().Line &&
                               (Check(TokenType.PRINT) || Check(TokenType.VAR));
-        if (!AtEnd() && !freshStatement)
+        bool blockEnd = Check(TokenType.RIGHT_BRACE) && blockDepth > 0;
+        if (!AtEnd() && !freshStatement && !blockEnd)
             Advance();
 
         while (!AtEnd())
         {
             if (Peek().Line > Previous().Line && !CanContinue(Previous().Type))
+                return;
+            if (Check(TokenType.RIGHT_BRACE) && blockDepth > 0)
                 return;
             Advance();
         }
