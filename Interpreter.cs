@@ -46,8 +46,28 @@ public sealed class Interpreter
                 break;
             }
 
+            case BlockStmt block:
+                ExecuteBlock(block.Statements, new Scope(environment));
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(statement));
+        }
+    }
+
+    // Restores the previous scope even if a runtime error occurs.
+    private void ExecuteBlock(IReadOnlyList<Stmt> statements, Scope scope)
+    {
+        Scope previous = environment;
+        try
+        {
+            environment = scope;
+            foreach (Stmt statement in statements)
+                Execute(statement);
+        }
+        finally
+        {
+            environment = previous;
         }
     }
 
