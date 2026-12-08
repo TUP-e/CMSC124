@@ -2,6 +2,40 @@ using System.Globalization;
 
 public sealed class Interpreter
 {
+    // Executes a program in order. Only print statements produce output.
+    public bool Execute(IReadOnlyList<Stmt> program)
+    {
+        try
+        {
+            foreach (Stmt statement in program)
+                Execute(statement);
+
+            return true;
+        }
+        catch (RuntimeError error)
+        {
+            ReportRuntimeError(error);
+            return false;
+        }
+    }
+
+    private void Execute(Stmt statement)
+    {
+        switch (statement)
+        {
+            case ExpressionStmt expression:
+                Evaluate(expression.Expression); // value discarded
+                break;
+
+            case PrintStmt print:
+                Console.WriteLine(Stringify(Evaluate(print.Value)));
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(statement));
+        }
+    }
+
     public bool Interpret(IReadOnlyList<Expr> expressions)
     {
         try
