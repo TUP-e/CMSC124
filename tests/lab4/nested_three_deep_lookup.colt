@@ -1,0 +1,12 @@
+var a = "global"
+{
+  var b = "one"
+  {
+    var c = "two"
+    {
+      print a // expect: global
+      print b // expect: one
+      print c // expect: two
+    }
+  }
+}
