@@ -12,6 +12,8 @@ public sealed class Parser
     private readonly string source;
     private readonly string[] sourceLines;
     private int current;
+    // Index of the first token of the statement being parsed
+    private int statementStart;
 
     public bool HadError { get; private set; }
 
@@ -87,6 +89,86 @@ public sealed class Parser
             HadError = true;
         }
     }
+
+    // Lab 4:
+    // Parses the entire program using one parser instance
+    public IReadOnlyList<Stmt> ParseProgram()
+    {
+        var statements = new List<Stmt>();
+        while (!AtEnd())
+        {
+            Stmt? statement = Declaration();
+            if (statement != null)
+                statements.Add(statement);
+        }
+        return HadError ? Array.Empty<Stmt>() : statements;
+    }
+
+    // Reports errors and skips to the next statement
+    private Stmt? Declaration()
+    {
+        try
+        {
+            statementStart = current;
+            return Statement();
+        }
+        catch (ParseError error)
+        {
+            Report(error);
+            Synchronize();
+            return null;
+        }
+    }
+
+    // A simple statement ends at EOF or at a line break
+    private Stmt Statement()
+    {
+        if (Match(TokenType.PRINT))
+        {
+            Expr value = Expression();
+            EndStatement();
+            return new PrintStmt(value);
+        }
+
+        Expr expression = Expression();
+        EndStatement();
+        return new ExpressionStmt(expression);
+    }
+
+    // A simple statement ends at EOF or at a line break
+    private void EndStatement()
+    {
+        if (AtEnd() || Peek().Line > Previous().Line)
+            return;
+        throw Error(Peek(), "Expect end of statement.");
+    }
+
+    // Checks whether the current statement has ended at a line break
+    private bool AtLineBreak() =>
+        current > statementStart &&
+        tokens[current].Line > tokens[current - 1].Line &&
+        !CanContinue(tokens[current - 1].Type);
+
+    // Uses the previous token for errors at a statement-ending line break
+    private Token ErrorToken() => AtLineBreak() ? Previous() : Peek();
+
+    // Skips tokens until the next statement can begin.
+    private void Synchronize()
+    {
+        bool freshStatement = current > 0 && Peek().Line > Previous().Line &&
+                              Check(TokenType.PRINT);
+        if (!AtEnd() && !freshStatement)
+            Advance();
+
+        while (!AtEnd())
+        {
+            if (Peek().Line > Previous().Line && !CanContinue(Previous().Type))
+                return;
+            Advance();
+        }
+    }
+
+    // ------ expressions ------
 
     private Expr Expression() => LogicOr();
 
@@ -177,15 +259,19 @@ public sealed class Parser
         if (Match(TokenType.LEFT_PAREN))
         {
             Expr expression = Expression();
-            Consume(TokenType.RIGHT_PAREN, "Expect ')' after expression.");
+            ConsumeHere(TokenType.RIGHT_PAREN, "Expect ')' after expression.");
             return new GroupingExpr(expression);
         }
 
-        throw Error(Peek(), "Expect expression.");
+        throw Error(ErrorToken(), "Expect expression.");
     }
 
+    // Expression-level matching never crosses a statement-ending line break.
     private bool Match(params TokenType[] types)
     {
+        if (AtLineBreak())
+            return false;
+
         foreach (TokenType type in types)
         {
             if (Check(type))
@@ -201,6 +287,13 @@ public sealed class Parser
     {
         if (Check(type)) return Advance();
         throw Error(Peek(), message);
+    }
+
+    // Like Consume, but a statement-ending line break counts as "not found".
+    private Token ConsumeHere(TokenType type, string message)
+    {
+        if (!AtLineBreak() && Check(type)) return Advance();
+        throw Error(ErrorToken(), message);
     }
 
     private bool Check(TokenType type) => Peek().Type == type;
