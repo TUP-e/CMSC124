@@ -18,4 +18,20 @@ public sealed class Scope
             return enclosing.Get(name);
         throw new RuntimeError(name, $"Undefined variable '{name.Lexeme}'.");
     }
+
+    // Updates the nearest existing variable. Throws an error if it doesn't exist.
+    public void Assign(Token name, object? value)
+    {
+        if (values.ContainsKey(name.Lexeme))
+        {
+            values[name.Lexeme] = value;
+            return;
+        }
+        if (enclosing != null)
+        {
+            enclosing.Assign(name, value);
+            return;
+        }
+        throw new RuntimeError(name, $"Undefined variable '{name.Lexeme}'.");
+    }
 }
