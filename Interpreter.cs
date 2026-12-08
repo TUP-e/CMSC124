@@ -2,6 +2,12 @@ using System.Globalization;
 
 public sealed class Interpreter
 {
+    // The current scope and the global scope shared by the REPL.
+    private readonly Scope globals = new();
+    private Scope environment;
+
+    public Interpreter() => environment = globals;
+
     // Executes a program in order. Only print statements produce output.
     public bool Execute(IReadOnlyList<Stmt> program)
     {
@@ -30,6 +36,15 @@ public sealed class Interpreter
             case PrintStmt print:
                 Console.WriteLine(Stringify(Evaluate(print.Value)));
                 break;
+
+            case VarStmt declaration:
+            {
+                // A missing initializer defaults to nil. Evaluate before defining the variable
+                // so `var x = x` can refer to an outer x.
+                object? value = declaration.Initializer == null ? null : Evaluate(declaration.Initializer);
+                environment.Define(declaration.Name.Lexeme, value);
+                break;
+            }
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(statement));
@@ -61,6 +76,7 @@ public sealed class Interpreter
     {
         LiteralExpr literal => literal.Value,
         GroupingExpr grouping => Evaluate(grouping.Expression),
+        VariableExpr variable => environment.Get(variable.Name),
         UnaryExpr unary => EvaluateUnary(unary),
         BinaryExpr binary => EvaluateBinary(binary),
         _ => throw new ArgumentOutOfRangeException(nameof(expression))
