@@ -260,19 +260,54 @@ term        → factor ( ( "+" | "-" ) factor )*
 factor      → unary ( ( "*" | "/" | "%" ) unary )*
 unary       → ( "!" | "-" ) unary | primary
 primary     → NUMBER | STRING | "true" | "false" | "nil"
+            | IDENTIFIER
             | "(" expression ")"
 ```
+
+The Lab 4 grammar adds assignment above `logic_or`, plus statements:
+
+```
+program     → declaration* EOF
+declaration → varDecl | statement
+varDecl     → "var" IDENTIFIER ( "=" expression )?
+statement   → printStmt | block | exprStmt
+printStmt   → "print" expression
+block       → "{" declaration* "}"
+exprStmt    → expression
+expression  → assignment
+assignment  → IDENTIFIER "=" assignment | logic_or
+```
+
+Where forms are legal:
+
+- `var` declarations and `print` statements may appear at the top level and
+  inside any block, nested to any depth. They end at a line break.
+- `{ ... }` is a statement. A block may be empty, may sit on one line
+  (`{ print 1 }`), and may span lines freely; line breaks inside braces do not
+  end the block.
+- Assignment is an expression, so `var y = (x = 15)` and `a = b = 3` work. It is
+  right-associative. The target must be a plain variable name; `a + 1 = 2` and
+  `1 = 2` are syntax errors ("Invalid assignment target.").
+- `var x` with no initializer binds `x` to `nil`.
+- A statement ends at a line break unless the last token can continue it. `=`
+  joins the continuation tokens (`var total =` then the value on the next line).
+  A line that starts with an operator is a new statement: `-2` on its own line is
+  an expression statement, and `*2` is a syntax error.
+- There is no statement terminator character. Two statements on one line need a
+  block boundary between them; `print 1 print 2` is "Expect end of statement."
+- After a syntax error the parser discards tokens up to the next line (or the `}`
+  that closes the enclosing block), keeps parsing, reports every error it finds,
+  prints nothing, executes nothing, and exits 65.
 
 Precedence from lowest to highest is logical OR, logical AND, equality,
 comparison, addition and subtraction, multiplication/division/remainder,
 unary, and primary. Binary operators associate left; unary operators associate
-right. Each non-empty line is one expression. An expression may continue on
+right. In `--parse` and `--eval`, each non-empty line is one expression. An expression may continue on
 the next line when the previous line ends with one of the implemented operators
 (`+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `!`, `and`, `or`),
-`(`, or `,`. A line beginning with an operator starts a new expression and is
+`(`, `,`, or `=`. A line beginning with an operator starts a new expression and is
 a syntax error. An empty file or a file containing only comments is accepted
-and produces no output. The Lab 2 parser accepts only the literal and operator
-forms above; assignment, member access, calls, `this`, and `new` are reserved
+and produces no output. Member access, calls, `this`, and `new` are reserved
 for later labs.
 
 ## Parse output format
