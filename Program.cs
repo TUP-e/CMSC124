@@ -171,28 +171,52 @@ return;
 static void RunRepl()
 {
     var interpreter = new Interpreter();
+    var buffer = new System.Text.StringBuilder();
 
     while (true)
     {
-        Console.Write("> ");
+        Console.Write(buffer.Length == 0 ? "> " : "... ");
 
         string? line = Console.ReadLine();
 
         if (line == null)
             break;
 
-        var scanner = new Scanner(line);
+        buffer.AppendLine(line);
+        string source = buffer.ToString();
+
+        var scanner = new Scanner(source);
         var tokens = scanner.ScanTokens();
 
         if (scanner.HadError)
+        {
+            buffer.Clear();
             continue;
+        }
+
+        // An open `{` means the block is not finished: keep reading lines.
+        if (BraceDepth(tokens) > 0)
+            continue;
+
+        buffer.Clear();
 
         if (tokens.Count <= 1) // only EOF: blank or comment-only line
             continue;
 
-        var parser = new Parser(tokens, line);
+        var parser = new Parser(tokens, source);
         var program = parser.ParseProgram();
         if (!parser.HadError)
             interpreter.Execute(program, echoExpressions: true);
     }
+}
+
+static int BraceDepth(List<Token> tokens)
+{
+    int depth = 0;
+    foreach (Token token in tokens)
+    {
+        if (token.Type == TokenType.LEFT_BRACE) depth++;
+        else if (token.Type == TokenType.RIGHT_BRACE) depth--;
+    }
+    return depth;
 }
