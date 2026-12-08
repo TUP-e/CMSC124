@@ -167,8 +167,11 @@ catch (Exception ex)
 
 return;
 
+// Keeps variables across the REPL session and prints bare expressions.
 static void RunRepl()
 {
+    var interpreter = new Interpreter();
+
     while (true)
     {
         Console.Write("> ");
@@ -184,9 +187,12 @@ static void RunRepl()
         if (scanner.HadError)
             continue;
 
+        if (tokens.Count <= 1) // only EOF: blank or comment-only line
+            continue;
+
         var parser = new Parser(tokens, line);
-        var expressions = parser.Parse();
+        var program = parser.ParseProgram();
         if (!parser.HadError)
-            new Interpreter().Interpret(expressions);
+            interpreter.Execute(program, echoExpressions: true);
     }
 }

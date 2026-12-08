@@ -8,13 +8,18 @@ public sealed class Interpreter
 
     public Interpreter() => environment = globals;
 
-    // Executes a program in order. Only print statements produce output.
-    public bool Execute(IReadOnlyList<Stmt> program)
+    // Executes statements in order. Bare expressions are printed only in the REPL.
+    public bool Execute(IReadOnlyList<Stmt> program, bool echoExpressions = false)
     {
         try
         {
             foreach (Stmt statement in program)
-                Execute(statement);
+            {
+                if (echoExpressions && statement is ExpressionStmt bare)
+                    Console.WriteLine(Stringify(Evaluate(bare.Expression)));
+                else
+                    Execute(statement);
+            }
 
             return true;
         }
