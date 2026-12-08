@@ -77,10 +77,19 @@ public sealed class Interpreter
         LiteralExpr literal => literal.Value,
         GroupingExpr grouping => Evaluate(grouping.Expression),
         VariableExpr variable => environment.Get(variable.Name),
+        AssignExpr assign => EvaluateAssign(assign),
         UnaryExpr unary => EvaluateUnary(unary),
         BinaryExpr binary => EvaluateBinary(binary),
         _ => throw new ArgumentOutOfRangeException(nameof(expression))
     };
+
+    // Updates the nearest existing variable and returns the assigned value.
+    private object? EvaluateAssign(AssignExpr assign)
+    {
+        object? value = Evaluate(assign.Value);
+        environment.Assign(assign.Name, value);
+        return value;
+    }
 
     private object? EvaluateUnary(UnaryExpr unary)
     {
