@@ -6,6 +6,7 @@ public sealed record UnaryExpr(Token Operator, Expr Right) : Expr;
 public sealed record BinaryExpr(Expr Left, Token Operator, Expr Right) : Expr;
 public sealed record GroupingExpr(Expr Expression) : Expr;
 public sealed record VariableExpr(Token Name) : Expr;
+public sealed record AssignExpr(Token Name, Expr Value) : Expr;
 
 public sealed class Parser
 {
@@ -83,6 +84,8 @@ public sealed class Parser
             expressions.Add(parser.Expression());
             if (!parser.Check(TokenType.EOF))
                 throw parser.Error(parser.Peek(), "Unexpected token after expression.");
+            if (parser.HadError)
+                HadError = true; // e.g. an invalid assignment target, reported without unwinding
         }
         catch (ParseError error)
         {
@@ -182,7 +185,23 @@ public sealed class Parser
 
     // ------ expressions ------
 
-    private Expr Expression() => LogicOr();
+    private Expr Expression() => Assignment();
+
+    // assignment → IDENTIFIER "=" assignment | logic_or
+    // Parses the left side first, then checks if it's a valid assignment target.
+    private Expr Assignment()
+    {
+        Expr expression = LogicOr();
+        if (Match(TokenType.EQUAL))
+        {
+            Token equals = Previous();
+            Expr value = Assignment();
+            if (expression is VariableExpr variable)
+                return new AssignExpr(variable.Name, value);
+            Report(Error(equals, "Invalid assignment target."));
+        }
+        return expression;
+    }
 
     private Expr LogicOr()
     {
@@ -349,6 +368,7 @@ public static class AstPrinter
         BinaryExpr binary => Parenthesize(binary.Operator.Lexeme, binary.Left, binary.Right),
         GroupingExpr grouping => Parenthesize("group", grouping.Expression),
         VariableExpr variable => variable.Name.Lexeme,
+        AssignExpr assign => $"(= {assign.Name.Lexeme} {Print(assign.Value)})",
         _ => throw new ArgumentOutOfRangeException(nameof(expression))
     };
 
