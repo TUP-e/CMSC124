@@ -13,11 +13,15 @@ public sealed class Interpreter
         }
         catch (RuntimeError error)
         {
-            Console.Error.WriteLine(
-                $"[line {error.Token.Line}, col {error.Token.Column}] Runtime error: {error.Message}");
+            ReportRuntimeError(error);
             return false;
         }
     }
+
+    // Shared by every entry point (--eval, program mode, REPL) so diagnostics stay identical.
+    private static void ReportRuntimeError(RuntimeError error) =>
+        Console.Error.WriteLine(
+            $"[line {error.Token.Line}, col {error.Token.Column}] Runtime error: {error.Message}");
 
     private object? Evaluate(Expr expression) => expression switch
     {
