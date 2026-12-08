@@ -5,6 +5,7 @@ public sealed record LiteralExpr(object? Value) : Expr;
 public sealed record UnaryExpr(Token Operator, Expr Right) : Expr;
 public sealed record BinaryExpr(Expr Left, Token Operator, Expr Right) : Expr;
 public sealed record GroupingExpr(Expr Expression) : Expr;
+public sealed record VariableExpr(Token Name) : Expr;
 
 public sealed class Parser
 {
@@ -60,7 +61,7 @@ public sealed class Parser
         TokenType.PLUS or TokenType.MINUS or TokenType.STAR or TokenType.SLASH or TokenType.PERCENT or
         TokenType.EQUAL_EQUAL or TokenType.NOT_EQUAL or TokenType.LESS or TokenType.LESS_EQUAL or
         TokenType.GREATER or TokenType.GREATER_EQUAL or TokenType.NOT or TokenType.AND or TokenType.OR or
-        TokenType.LEFT_PAREN or TokenType.COMMA;
+        TokenType.LEFT_PAREN or TokenType.COMMA or TokenType.EQUAL;
 
     private void ParseChunk(int start, int end, List<Expr> expressions)
     {
@@ -110,6 +111,8 @@ public sealed class Parser
         try
         {
             statementStart = current;
+            if (Match(TokenType.VAR))
+                return VarDeclaration();
             return Statement();
         }
         catch (ParseError error)
@@ -118,6 +121,15 @@ public sealed class Parser
             Synchronize();
             return null;
         }
+    }
+
+    // A simple statement ends at EOF or at a line break.
+    private Stmt VarDeclaration()
+    {
+        Token name = ConsumeHere(TokenType.IDENTIFIER, "Expect variable name.");
+        Expr? initializer = Match(TokenType.EQUAL) ? Expression() : null;
+        EndStatement();
+        return new VarStmt(name, initializer);
     }
 
     // A simple statement ends at EOF or at a line break
@@ -156,7 +168,7 @@ public sealed class Parser
     private void Synchronize()
     {
         bool freshStatement = current > 0 && Peek().Line > Previous().Line &&
-                              Check(TokenType.PRINT);
+                              (Check(TokenType.PRINT) || Check(TokenType.VAR));
         if (!AtEnd() && !freshStatement)
             Advance();
 
@@ -255,6 +267,7 @@ public sealed class Parser
         if (Match(TokenType.TRUE)) return new LiteralExpr(true);
         if (Match(TokenType.NIL)) return new LiteralExpr(null);
         if (Match(TokenType.NUMBER, TokenType.STRING)) return new LiteralExpr(Previous().Literal);
+        if (Match(TokenType.IDENTIFIER)) return new VariableExpr(Previous());
 
         if (Match(TokenType.LEFT_PAREN))
         {
@@ -335,6 +348,7 @@ public static class AstPrinter
         UnaryExpr unary => Parenthesize(unary.Operator.Lexeme, unary.Right),
         BinaryExpr binary => Parenthesize(binary.Operator.Lexeme, binary.Left, binary.Right),
         GroupingExpr grouping => Parenthesize("group", grouping.Expression),
+        VariableExpr variable => variable.Name.Lexeme,
         _ => throw new ArgumentOutOfRangeException(nameof(expression))
     };
 
