@@ -27,19 +27,19 @@ commands below.
 
 | Command | What it does |
 |---|---|
-| `./run <file>` | Executes a program. Program execution arrives in Lab 4; until then this prints the Lab 0 line. |
+| `./run <file>` | Parses the whole program, then executes its declarations and statements in order. |
 | `./run --tokenize <file>` | Prints the token stream, one `Token(...)` line per token. |
 | `./run --parse <file>` | Parses each expression and prints its AST. Added in Lab 2. |
 | `./run --eval <file>` | Evaluates each expression and prints its value. Added in Lab 3. |
-| `./run` | Starts the REPL, which evaluates each line and prints its value. |
-| Unrecognized first argument (for example, `--bogus`) | Falls through to the Lab 0 placeholder: prints `CMSC124 DUO Tope & Josef` and exits 0. |
+| `./run` | Starts the REPL. Variables persist between inputs; bare expressions print their values. Open blocks continue on `... ` lines. |
+| Unrecognized flag or extra arguments | Prints usage to stderr and exits 65. |
 
 
 Exit codes:
 
 - `0` — successful execution.
-- `65` — lexical or syntax error.
-- `70` — runtime error.
+- `65` — lexical, syntax, or usage error. A program with a lexical or syntax error is not executed.
+- `70` — runtime error. Output printed before the error remains visible.
 
 ## File extension
 
@@ -222,7 +222,7 @@ Examples of invalid identifiers:
 * Spaces, tabs, and carriage returns are discarded by the scanner.
 * Newlines are not emitted as tokens, but they increment the line counter and mark the end of a statement.
 * Blank lines and leading or trailing whitespace are ignored.
-* Statements are line-based. A statement ends at a line break; in Lab 2 an expression continues onto the next line only when the previous line ends with an implemented operator (`+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `!`, `and`, `or`), `(`, or `,`. Continuation after `=` and `.` arrives with assignment and member access in later labs.
+* Statements are line-based. A statement ends at a line break unless the previous line ends with a token that can continue it. Expressions may continue after an implemented operator, `(`, or `,`; declarations and assignments also continue after `=`. Lines inside blocks may be separated freely.
 * There is no semicolon terminator. `;` is an unrecognized character.
 * Blocks are delimited by `{` and `}`.
 * Grouped expressions, method calls, and parameter lists use `(` and `)`.
@@ -360,12 +360,15 @@ empty string, is truthy.
 
 ### Scope and bindings
 
-Bindings and scopes are not implemented yet (planned for Lab 4).
+COLLECTIVE is imperative, dynamically typed, and mutable. `var` creates a binding in the current scope; a declaration inside a block shadows an outer binding without replacing it. Re-declaring a name in the same scope replaces its value. Assignment updates the nearest existing binding found by walking outward through enclosing block scopes; assignment to an unknown name is a runtime error and never creates a binding.
+
+Lookup follows lexical (static) scope: a name resolves to the nearest declaration in the surrounding source blocks. The initializer is evaluated before its new name is defined, so it can read an outer binding with the same name. A declaration without an initializer binds the name to `nil`.
+
+A binding becomes visible when its declaration executes. Its storage lasts for that block's execution; Lab 4 has no closures that can retain a block after it exits. Values can change type through assignment because types belong to values, not names. File mode prints only explicit `print` statements; expression-statement results are discarded. The REPL also prints bare expression values and keeps variables across inputs. Undefined reads and assignments are runtime errors (exit 70 in file mode).
 
 ### Control flow and functions
 
-Statements, control flow, and functions are not implemented yet (planned for
-Labs 4–5).
+`print`, `var`, expression, and block statements are implemented. Conditional and loop statements, functions, calls, and classes are not implemented yet; they are future work.
 
 ## Native functions
 
@@ -401,7 +404,7 @@ Runtime errors use the `[line N, col C]` message prefix and exit 70.
 | Lexical error: unexpected character, invalid number, invalid escape, unterminated string | 65 |
 | Syntax error: parser could not build a tree | 65 |
 | Runtime error: bad operand type, division or modulo by zero | 70 |
-| Usage error: wrong argument count for a recognized flag | 65 |
+| Usage error: unknown option or wrong argument count | 65 |
 | Accepted: clean scan or successful execution | 0 |
 
 
@@ -414,7 +417,7 @@ Runtime errors use the `[line N, col C]` message prefix and exit 70.
 | tests/lab1 | Scanner | sidecar | `--tokenize` |
 | tests/lab2 | Parser | sidecar | `--parse` |
 | tests/lab3 | Evaluator | inline | `--eval` |
-| tests/lab4 (planned) | Context | inline | none |
+| tests/lab4 | Statements and scope | inline | none |
 | tests/lab5 (planned) | Functions | inline | none |
 
 
@@ -429,32 +432,31 @@ python3 run_tests.py tests/lab0
 python3 run_tests.py tests/lab1
 python3 run_tests.py tests/lab2
 python3 run_tests.py tests/lab3
+python3 run_tests.py tests/lab4
 ```
 
 ## Sample code
 
-```text
-var player = new Player("josef")
-player.hp = 100
+The Lab 4 example is a small damage calculation with assignment and nested
+block scopes. Run it with `./run examples/damage_turn.colt`.
+
+```colt
+var hp = 100
+var armor = 5
+var damage = 40
+{
+  var damage = 20
+  hp = hp - damage - armor
+  print damage
+}
+print hp
 ```
 
-Output of `./run --tokenize`:
+File-mode output:
 
 ```text
-Token(type=VAR, lexeme="var", literal=null, line=1)
-Token(type=IDENTIFIER, lexeme="player", literal=null, line=1)
-Token(type=EQUAL, lexeme="=", literal=null, line=1)
-Token(type=NEW, lexeme="new", literal=null, line=1)
-Token(type=IDENTIFIER, lexeme="Player", literal=null, line=1)
-Token(type=LEFT_PAREN, lexeme="(", literal=null, line=1)
-Token(type=STRING, lexeme=""josef"", literal=josef, line=1)
-Token(type=RIGHT_PAREN, lexeme=")", literal=null, line=1)
-Token(type=IDENTIFIER, lexeme="player", literal=null, line=2)
-Token(type=DOT, lexeme=".", literal=null, line=2)
-Token(type=IDENTIFIER, lexeme="hp", literal=null, line=2)
-Token(type=EQUAL, lexeme="=", literal=null, line=2)
-Token(type=NUMBER, lexeme="100", literal=100, line=2)
-Token(type=EOF, lexeme="", literal=null, line=3)
+20
+75
 ```
 
 ## Design rationale
@@ -471,8 +473,8 @@ Token(type=EOF, lexeme="", literal=null, line=3)
 
 ## Known limitations
 
-- The Lab 2 parser and Lab 3 evaluator handle literals, grouping, unary operators, logical `and`/`or`, and the arithmetic/comparison/equality operators in the grammar above. Assignment, member access, calls, `this`, and `new` are not parsed yet. Statements, functions, and classes are scheduled for Labs 4–5.
-- `--eval` is available; plain program execution is planned for Lab 4.
+- Program mode supports `print`, `var`, expression statements, blocks, and assignment. The REPL keeps state and accepts multiline blocks. `--parse` and `--eval` remain expression-only modes.
+- Conditional and loop statements, functions, calls, closures, and classes are not implemented yet. OOP keywords are reserved, but their forms are not parsed.
 - `for` and `in` are reserved, but their loop syntax is not implemented in Lab 1.
 - No block comments, no multiline strings, no exponent notation, and no comma digit separators.
 - Identifiers are ASCII-only; Unicode identifiers are not supported.
@@ -487,3 +489,4 @@ Token(type=EOF, lexeme="", literal=null, line=3)
 | Lab 1 | Added `var`, `def`, `and`, `or`, and `in` to the reserved words; retained `for` as a keyword by the group's current decision. Froze the token output format and the lexical rules for numbers, strings, comments, and line-based termination. Documented the partial token dump on lexical errors. |
 | Lab 2 | Added an expression grammar and recursive descent parser for literals, grouping, unary operators, logical `and`/`or`, arithmetic (including `%`), and comparisons. `--parse` prints prefix parenthesized ASTs, formats numbers with a fractional digit, and rejects syntax errors with exit 65. Assignment and postfix member/call syntax remain reserved for later labs. |
 | Lab 3 | Added expression evaluation for literals, arithmetic, comparisons, equality, truthiness, and short-circuiting logical operators. `--eval` and the REPL print values; runtime errors report their location and exit 70 in file mode. |
+| Lab 4 | Added program execution, `print`, mutable variables, assignment, lexical block scopes, syntax recovery, and a persistent statement-aware REPL. Added inline Lab 4 tests and documented binding and storage rules. |
