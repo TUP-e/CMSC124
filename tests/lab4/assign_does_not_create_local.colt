@@ -1,0 +1,5 @@
+var x = "outer"
+{
+  x = "assigned"
+}
+print x // expect: assigned

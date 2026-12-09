@@ -1,0 +1,23 @@
+// A small game-damage calculation using variables and nested scopes.
+var hp = 100
+var armor = 5
+var baseDamage = 20
+
+print "HP before the hit:"
+print hp
+
+{
+  var damage = baseDamage
+  {
+    var criticalMultiplier = 2
+    damage = damage * criticalMultiplier
+  }
+  damage = damage - armor
+  hp = hp - damage
+  print "Damage dealt:"
+  print damage
+}
+
+print "HP after the hit:"
+print hp
+print hp > 50

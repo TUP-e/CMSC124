@@ -1,0 +1,2 @@
+1 + 2
+print "after" // expect: after

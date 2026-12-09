@@ -1,0 +1,4 @@
+var total =
+  1 +
+  2
+print total // expect: 3

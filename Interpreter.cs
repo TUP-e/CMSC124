@@ -2,6 +2,80 @@ using System.Globalization;
 
 public sealed class Interpreter
 {
+    // The current scope and the global scope shared by the REPL.
+    private readonly Scope globals = new();
+    private Scope environment;
+
+    public Interpreter() => environment = globals;
+
+    // Executes statements in order. Bare expressions are printed only in the REPL.
+    public bool Execute(IReadOnlyList<Stmt> program, bool echoExpressions = false)
+    {
+        try
+        {
+            foreach (Stmt statement in program)
+            {
+                if (echoExpressions && statement is ExpressionStmt bare)
+                    Console.WriteLine(Stringify(Evaluate(bare.Expression)));
+                else
+                    Execute(statement);
+            }
+
+            return true;
+        }
+        catch (RuntimeError error)
+        {
+            ReportRuntimeError(error);
+            return false;
+        }
+    }
+
+    private void Execute(Stmt statement)
+    {
+        switch (statement)
+        {
+            case ExpressionStmt expression:
+                Evaluate(expression.Expression); // value discarded
+                break;
+
+            case PrintStmt print:
+                Console.WriteLine(Stringify(Evaluate(print.Value)));
+                break;
+
+            case VarStmt declaration:
+            {
+                // A missing initializer defaults to nil. Evaluate before defining the variable
+                // so `var x = x` can refer to an outer x.
+                object? value = declaration.Initializer == null ? null : Evaluate(declaration.Initializer);
+                environment.Define(declaration.Name.Lexeme, value);
+                break;
+            }
+
+            case BlockStmt block:
+                ExecuteBlock(block.Statements, new Scope(environment));
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(statement));
+        }
+    }
+
+    // Restores the previous scope even if a runtime error occurs.
+    private void ExecuteBlock(IReadOnlyList<Stmt> statements, Scope scope)
+    {
+        Scope previous = environment;
+        try
+        {
+            environment = scope;
+            foreach (Stmt statement in statements)
+                Execute(statement);
+        }
+        finally
+        {
+            environment = previous;
+        }
+    }
+
     public bool Interpret(IReadOnlyList<Expr> expressions)
     {
         try
@@ -13,20 +87,34 @@ public sealed class Interpreter
         }
         catch (RuntimeError error)
         {
-            Console.Error.WriteLine(
-                $"[line {error.Token.Line}, col {error.Token.Column}] Runtime error: {error.Message}");
+            ReportRuntimeError(error);
             return false;
         }
     }
+
+    // Shared by every entry point (--eval, program mode, REPL) so diagnostics stay identical.
+    private static void ReportRuntimeError(RuntimeError error) =>
+        Console.Error.WriteLine(
+            $"[line {error.Token.Line}, col {error.Token.Column}] Runtime error: {error.Message}");
 
     private object? Evaluate(Expr expression) => expression switch
     {
         LiteralExpr literal => literal.Value,
         GroupingExpr grouping => Evaluate(grouping.Expression),
+        VariableExpr variable => environment.Get(variable.Name),
+        AssignExpr assign => EvaluateAssign(assign),
         UnaryExpr unary => EvaluateUnary(unary),
         BinaryExpr binary => EvaluateBinary(binary),
         _ => throw new ArgumentOutOfRangeException(nameof(expression))
     };
+
+    // Updates the nearest existing variable and returns the assigned value.
+    private object? EvaluateAssign(AssignExpr assign)
+    {
+        object? value = Evaluate(assign.Value);
+        environment.Assign(assign.Name, value);
+        return value;
+    }
 
     private object? EvaluateUnary(UnaryExpr unary)
     {
